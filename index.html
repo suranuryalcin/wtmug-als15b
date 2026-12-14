@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b132b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>ALŞ15 — P2P Sensörlü Masa Tenisi</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <!-- ANA MENÜ -->
+    <section id="menu-screen" class="screen active">
+      <div class="card menu-card">
+        <div class="badge">ALŞ15 • P2P &amp; SENSÖR PWA</div>
+        <h1>Sensörlü Masa Tenisi</h1>
+        <p class="subtitle">
+          Telefonu yatay tutarak raket gibi kullanın. Sağ/sol alt köşeyi eğerek kayın, üst kenarı öne iterek vurun.
+        </p>
+
+        <div class="mode-grid">
+          <button id="btn-mode-bot" class="btn btn-primary" type="button">
+            Tek Oyunculu (Bota Karşı)
+          </button>
+          <button id="btn-mode-p2p" class="btn btn-secondary" type="button">
+            İki Oyunculu (P2P WebRTC)
+          </button>
+        </div>
+
+        <div class="options-row">
+          <label>
+            Hedef Puan:
+            <select id="target-score-select">
+              <option value="5">5 Sayı</option>
+              <option value="11" selected>11 Sayı</option>
+              <option value="15">15 Sayı</option>
+            </select>
+          </label>
+          <label>
+            Bot Zorluğu:
+            <select id="bot-level-select">
+              <option value="easy">Kolay</option>
+              <option value="medium" selected>Orta</option>
+              <option value="hard">Zor</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="control-status" class="status-pill">Kontrol: Algılanıyor...</div>
+      </div>
+    </section>
+
+    <!-- P2P LOBI EKRANI -->
+    <section id="p2p-screen" class="screen">
+      <div class="card p2p-card">
+        <div class="top-bar">
+          <button id="btn-p2p-back" class="btn btn-ghost" type="button">← Geri</button>
+          <h2>P2P Eşleşme (PeerJS)</h2>
+          <span></span>
+        </div>
+
+        <div class="p2p-actions">
+          <button id="btn-create-room" class="btn btn-primary" type="button">Oda Kur</button>
+          <button id="btn-join-room-toggle" class="btn btn-secondary" type="button">Odaya Katıl</button>
+        </div>
+
+        <!-- ODA KURAN PANELI -->
+        <div id="host-panel" class="sub-panel hidden">
+          <p>Oda Kodunuz: <strong id="host-room-id">---</strong></p>
+          <canvas id="qr-canvas" width="200" height="200"></canvas>
+          <p class="hint">2. oyuncu bu QR kodu okutsun veya oda kodunu girsin.</p>
+        </div>
+
+        <!-- ODAYA KATILAN PANELI -->
+        <div id="join-panel" class="sub-panel hidden">
+          <div class="join-input-group">
+            <input id="join-room-input" type="text" placeholder="Oda Kodunu Girin (örn. PING-4821)" maxlength="24" />
+            <button id="btn-connect-room" class="btn btn-primary" type="button">Bağlan</button>
+          </div>
+          <button id="btn-scan-qr" class="btn btn-outline" type="button">Kamera ile QR Okut</button>
+          <div id="qr-scanner-box" class="scanner-box hidden">
+            <video id="qr-video" playsinline muted></video>
+            <button id="btn-stop-qr" class="btn btn-ghost" type="button">Kamerayı Kapat</button>
+          </div>
+        </div>
+
+        <p id="p2p-status" class="status-text">Hazır.</p>
+      </div>
+    </section>
+
+    <!-- KALIBRASYON / HAZIRLIK EKRANI -->
+    <section id="calibration-screen" class="screen">
+      <div class="card cal-card">
+        <h2>Sensör Kalibrasyonu</h2>
+        <p id="cal-instruction">
+          Telefonu yatay (landscape) tutun ve rahat pozisyona getirin. İzin ve sıfırlama için aşağıdaki butona basın.
+        </p>
+        <div class="cal-buttons">
+          <button id="btn-request-calibrate" class="btn btn-primary" type="button">
+            Sensör İzni Ver &amp; Kalibre Et
+          </button>
+          <button id="btn-start-match" class="btn btn-secondary" type="button">
+            Maça Başla
+          </button>
+        </div>
+        <div id="cal-countdown" class="countdown hidden"></div>
+      </div>
+    </section>
+
+    <!-- OYUN EKRANI -->
+    <section id="game-screen" class="screen">
+      <div class="hud-top">
+        <div class="score-box">
+          <span>SEN</span>
+          <strong id="score-player">0</strong>
+        </div>
+        <div id="match-info" class="match-info">Hedef: 11</div>
+        <div class="score-box">
+          <span id="opponent-label">RAKİP</span>
+          <strong id="score-opponent">0</strong>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-ingame-calibrate" class="btn btn-small" type="button">Kalibre</button>
+          <button id="btn-sound-toggle" class="btn btn-small" type="button">Ses: Açık</button>
+          <button id="btn-quit-match" class="btn btn-small btn-danger" type="button">Çıkış</button>
+        </div>
+      </div>
+
+      <div id="feedback-banner" class="feedback-banner hidden"></div>
+
+      <canvas id="game-canvas"></canvas>
+
+      <div class="hud-bottom">
+        <div class="meter-wrap">
+          <span>Raket Yatay Konum</span>
+          <div class="meter-track">
+            <div id="racket-meter-fill" class="meter-fill"></div>
+          </div>
+        </div>
+        <div class="meter-wrap">
+          <span>İleri Eğim / Vuruş</span>
+          <div class="meter-track">
+            <div id="swing-meter-fill" class="meter-fill swing"></div>
+          </div>
+        </div>
+        <button id="btn-desktop-hit" class="btn btn-small desktop-only" type="button">Vur (Space)</button>
+      </div>
+    </section>
+
+    <!-- MAÇ SONU MODAL -->
+    <div id="gameover-modal" class="modal hidden">
+      <div class="card modal-card">
+        <h2 id="gameover-title">Maç Bitti</h2>
+        <p id="gameover-score">0 - 0</p>
+        <div class="modal-actions">
+          <button id="btn-rematch" class="btn btn-primary" type="button">Tekrar Oyna</button>
+          <button id="btn-back-menu" class="btn btn-ghost" type="button">Ana Menü</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
